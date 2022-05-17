@@ -55,6 +55,8 @@ func ConvertDerivePath(path string) ([]int, error) {
 
 func ckdPriv(k PrivateKey, index int) PrivateKey {
 	pad := make([]byte, 1)
+	// FIXME: if the derive key is not valid (low possibility), increat this pad number to 0x01 0x02......
+	// to create a new derive key directly instead of return error
 	pad[0] = 0x00
 	bi := [4]byte{
 		byte(0xff & (index >> 24)),
