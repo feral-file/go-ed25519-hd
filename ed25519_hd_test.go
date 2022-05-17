@@ -19,7 +19,8 @@ func TestGetMasterKeyFromSeed(t *testing.T) {
 	for _, vector := range testVectors() {
 		if vector.derivePath == "m" {
 			aa, _ := hex.DecodeString(vector.seed)
-			mk := GetMasterKeyFromSeed(aa)
+			mk, err := GetMasterKeyFromSeed(aa)
+			assert.Nil(t, err)
 			assert.EqualValues(t, vector.private, hex.EncodeToString(mk.Key))
 			assert.EqualValues(t, vector.chainCode, hex.EncodeToString(mk.ChainCode))
 			break
@@ -30,7 +31,8 @@ func TestGetMasterKeyFromSeed(t *testing.T) {
 func TestDeriveChildPrivateKey(t *testing.T) {
 	for _, vector := range testVectors() {
 		sd, _ := hex.DecodeString(vector.seed)
-		mk := GetMasterKeyFromSeed(sd)
+		mk, err := GetMasterKeyFromSeed(sd)
+		assert.Nil(t, err)
 		dk, err := mk.DeriveChildPrivateKey(vector.derivePath)
 		assert.Nil(t, err)
 		assert.EqualValues(t, vector.private, hex.EncodeToString(dk.Key))
@@ -41,7 +43,8 @@ func TestDeriveChildPrivateKey(t *testing.T) {
 func TestGetSLIP10PublicKey(t *testing.T) {
 	for _, vector := range testVectors() {
 		sd, _ := hex.DecodeString(vector.seed)
-		mk := GetMasterKeyFromSeed(sd)
+		mk, err := GetMasterKeyFromSeed(sd)
+		assert.Nil(t, err)
 		dk, err := mk.DeriveChildPrivateKey(vector.derivePath)
 		assert.Nil(t, err)
 		assert.EqualValues(t, vector.public, hex.EncodeToString(dk.GetSLIP10PublicKey()))

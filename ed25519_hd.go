@@ -18,6 +18,7 @@ const (
 
 var (
 	ErrWrongMnemonic   = errors.New("Wrong mnemonic format")
+	ErrWrongSeedSize   = errors.New("Wrong seed size")
 	ErrWrongDerivePath = errors.New("Wrong derive path format")
 )
 
@@ -26,30 +27,44 @@ type PrivateKey struct {
 	ChainCode []byte
 }
 
+// Get master key from BIP-39 mnemonic
 func GetMasterKeyFromMnemonic(mm string) (*PrivateKey, error) {
 	seed, err := bip39.NewSeedWithErrorChecking(mm, "")
 	if err != nil {
 		return nil, ErrWrongMnemonic
 	}
 
-	return GetMasterKeyFromSeed(seed), nil
+	return GetMasterKeyFromSeed(seed)
 }
 
-func GetMasterKeyFromSeed(seed []byte) *PrivateKey {
+// Get master key from seed, seed size should be in range 16 to 64
+func GetMasterKeyFromSeed(seed []byte) (*PrivateKey, error) {
+	if len(seed) > 64 || len(seed) < 16 {
+		return nil, ErrWrongSeedSize
+	}
 	h := hmac.New(sha512.New, []byte(MASTER_SECRET))
 	h.Write(seed)
 	i := h.Sum(nil)
 	il := i[:32]
 	ir := i[32:]
-	return &PrivateKey{Key: il, ChainCode: ir}
+	return &PrivateKey{Key: il, ChainCode: ir}, nil
 }
 
+// Convert a derive path to calculate derive private key
+// with ed25519 curve, derive path format should follow SLIP-10
 func ConvertDerivePath(path string) ([]int, error) {
-	sp := strings.Split(path, "/")[1:]
+	sp := strings.Split(path, "/")
+	if sp[0] != "m" {
+		return nil, ErrWrongDerivePath
+	}
+	sp = sp[1:]
 	var rs []int
 	for _, p := range sp {
-		p = strings.Trim(p, "'")
-		i, err := strconv.Atoi(p)
+		tp := strings.Trim(p, "'")
+		if tp == p {
+			return nil, ErrWrongDerivePath
+		}
+		i, err := strconv.Atoi(tp)
 		if err != nil {
 			return nil, ErrWrongDerivePath
 		}
@@ -59,6 +74,7 @@ func ConvertDerivePath(path string) ([]int, error) {
 	return rs, nil
 }
 
+// ckdPriv will derive private key to new child private key using provided index number
 func ckdPriv(k PrivateKey, index int) PrivateKey {
 	pad := make([]byte, 1)
 	pad[0] = 0x00
@@ -77,6 +93,7 @@ func ckdPriv(k PrivateKey, index int) PrivateKey {
 	return PrivateKey{Key: dil, ChainCode: dir}
 }
 
+// Derive child private key from private key with specific derive path
 func (pk PrivateKey) DeriveChildPrivateKey(path string) (*PrivateKey, error) {
 	pl, err := ConvertDerivePath(path)
 	if err != nil {
@@ -89,15 +106,13 @@ func (pk PrivateKey) DeriveChildPrivateKey(path string) (*PrivateKey, error) {
 	return &dk, nil
 }
 
-// seed in crypto/ed25519 package means private key in RFC 8032.
-//
-// ... unlike RFC 8032's formulation, this package's private key representation
-// includes a public key suffix to make multiple signing operations with the same key more efficient.
-// This package refers to the RFC 8032 private key as the “seed”.
+// Get public key from private key.
+// seed in crypto/ed25519 package means private key in RFC 8032. Check crypto/ed25519 comment for more detail
 func (pk PrivateKey) GetPublicKey() []byte {
 	return ed25519.NewKeyFromSeed(pk.Key).Public().(ed25519.PublicKey)
 }
 
+// Get public key from private key in SLIP-10 format
 // According to SLIP-10, publickey with ed25519 should start with 0x0
 func (pk PrivateKey) GetSLIP10PublicKey() []byte {
 	return append([]byte{0x0}, pk.GetPublicKey()...)
