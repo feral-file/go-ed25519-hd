@@ -4,6 +4,7 @@ import (
 	"crypto/ed25519"
 	"crypto/hmac"
 	"crypto/sha512"
+	"errors"
 	"strconv"
 	"strings"
 
@@ -15,6 +16,11 @@ const (
 	MASTER_SECRET   = "ed25519 seed"
 )
 
+var (
+	ErrWrongMnemonic   = errors.New("Wrong mnemonic format")
+	ErrWrongDerivePath = errors.New("Wrong derive path format")
+)
+
 type PrivateKey struct {
 	Key       []byte
 	ChainCode []byte
@@ -23,7 +29,7 @@ type PrivateKey struct {
 func GetMasterKeyFromMnemonic(mm string) (*PrivateKey, error) {
 	seed, err := bip39.NewSeedWithErrorChecking(mm, "")
 	if err != nil {
-		return nil, err
+		return nil, ErrWrongMnemonic
 	}
 
 	return GetMasterKeyFromSeed(seed), nil
@@ -76,7 +82,7 @@ func ckdPriv(k PrivateKey, index int) PrivateKey {
 func (pk PrivateKey) DeriveChildPrivateKey(path string) (*PrivateKey, error) {
 	pl, err := ConvertDerivePath(path)
 	if err != nil {
-		return nil, err
+		return nil, ErrWrongDerivePath
 	}
 	var dk = pk
 	for _, index := range pl {
