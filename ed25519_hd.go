@@ -1,0 +1,93 @@
+package ed25519hd
+
+import (
+	"crypto/ed25519"
+	"crypto/hmac"
+	"crypto/sha512"
+	"strconv"
+	"strings"
+
+	"github.com/tyler-smith/go-bip39"
+)
+
+const (
+	HARDENED_OFFSET = 0x80000000
+	MASTER_SECRET   = "ed25519 seed"
+)
+
+type PrivateKey struct {
+	Key       []byte
+	ChainCode []byte
+}
+
+func GetMasterKeyFromMnemonic(mm string) (*PrivateKey, error) {
+	seed, err := bip39.NewSeedWithErrorChecking(mm, "")
+	if err != nil {
+		return nil, err
+	}
+
+	return GetMasterKeyFromSeed(seed), nil
+}
+
+func GetMasterKeyFromSeed(seed []byte) *PrivateKey {
+	h := hmac.New(sha512.New, []byte(MASTER_SECRET))
+	h.Write(seed)
+	i := h.Sum(nil)
+	il := i[:32]
+	ir := i[32:]
+	return &PrivateKey{Key: il, ChainCode: ir}
+}
+
+func ConvertDerivePath(path string) ([]int, error) {
+	sp := strings.Split(path, "/")[1:]
+	var rs []int
+	for _, p := range sp {
+		p = strings.Trim(p, "'")
+		i, err := strconv.Atoi(p)
+		if err != nil {
+			return nil, err
+		}
+		i = i + HARDENED_OFFSET
+		rs = append(rs, i)
+	}
+	return rs, nil
+}
+
+func ckdPriv(k PrivateKey, index int) PrivateKey {
+	pad := make([]byte, 1)
+	pad[0] = 0x00
+	bi := [4]byte{
+		byte(0xff & (index >> 24)),
+		byte(0xff & (index >> 16)),
+		byte(0xff & (index >> 8)),
+		byte(0xff & index),
+	}
+	data := append(append(pad, k.Key...), bi[:]...)
+	dh := hmac.New(sha512.New, k.ChainCode)
+	dh.Write(data)
+	di := dh.Sum(nil)
+	dil := di[:32]
+	dir := di[32:]
+	return PrivateKey{Key: dil, ChainCode: dir}
+}
+
+func (pk PrivateKey) DeriveChildPrivateKey(path string) (*PrivateKey, error) {
+	pl, err := ConvertDerivePath(path)
+	if err != nil {
+		return nil, err
+	}
+	var dk = pk
+	for _, index := range pl {
+		dk = ckdPriv(dk, index)
+	}
+	return &dk, nil
+}
+
+// seed in crypto/ed25519 package means private key in RFC 8032.
+//
+// ... unlike RFC 8032's formulation, this package's private key representation
+// includes a public key suffix to make multiple signing operations with the same key more efficient.
+// This package refers to the RFC 8032 private key as the “seed”.
+func (pk PrivateKey) GetPublicKey() []byte {
+	return ed25519.NewKeyFromSeed(pk.Key).Public().(ed25519.PublicKey)
+}
