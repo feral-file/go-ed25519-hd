@@ -1,6 +1,5 @@
 # go-ed25519-hd
-ED25519 key derivation in golang.
-[SLIP-0010](https://github.com/satoshilabs/slips/blob/master/slip-0010.md)
+ED25519 key derivation with [SLIP-0010](https://github.com/satoshilabs/slips/blob/master/slip-0010.md) in golang.
 
 ## Tests
 

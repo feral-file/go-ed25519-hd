@@ -38,14 +38,13 @@ func TestDeriveChildPrivateKey(t *testing.T) {
 	}
 }
 
-func TestGetPublicKey(t *testing.T) {
+func TestGetSLIP10PublicKey(t *testing.T) {
 	for _, vector := range testVectors() {
 		sd, _ := hex.DecodeString(vector.seed)
 		mk := GetMasterKeyFromSeed(sd)
 		dk, err := mk.DeriveChildPrivateKey(vector.derivePath)
 		assert.Nil(t, err)
-		// according to slip-10 doc, the public key of ed25519 will pad 00
-		assert.EqualValues(t, vector.public, "00"+hex.EncodeToString(dk.GetPublicKey()))
+		assert.EqualValues(t, vector.public, hex.EncodeToString(dk.GetSLIP10PublicKey()))
 	}
 }
 
