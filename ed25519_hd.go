@@ -107,8 +107,10 @@ func (pk PrivateKey) DeriveChildPrivateKey(path string) (*PrivateKey, error) {
 }
 
 // Get public key from private key.
-// seed in crypto/ed25519 package means private key in RFC 8032. Check crypto/ed25519 comment for more detail
 func (pk PrivateKey) GetPublicKey() []byte {
+	// seed in crypto/ed25519 package means private key in RFC 8032,
+	// that's why we use ed25519.NewKeyFromSeed to init from private key.
+	// Check ed25519.NewKeyFromSeed() func comment for more detail
 	return ed25519.NewKeyFromSeed(pk.Key).Public().(ed25519.PublicKey)
 }
 
