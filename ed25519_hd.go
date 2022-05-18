@@ -60,7 +60,7 @@ func ConvertDerivePath(path string) ([]int, error) {
 	sp = sp[1:]
 	var rs []int
 	for _, p := range sp {
-		tp := strings.Trim(p, "'")
+		tp := strings.TrimSuffix(p, "'")
 		if tp == p {
 			return nil, ErrWrongDerivePath
 		}

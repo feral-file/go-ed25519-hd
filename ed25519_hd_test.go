@@ -15,39 +15,71 @@ type vector struct {
 	chainCode  string
 }
 
+type mnemonic struct {
+	mn   string
+	seed string
+}
+
+func TestGetMasterKeyFromMnemonic(t *testing.T) {
+	for _, mm := range testMnemonics() {
+		mk, err := GetMasterKeyFromMnemonic(mm.mn)
+		assert.Nil(t, err)
+		assert.EqualValues(t, mm.seed, hex.EncodeToString(mk.Key)+hex.EncodeToString(mk.ChainCode))
+	}
+
+	for _, wmm := range testWrongMnemonics() {
+		_, err := GetMasterKeyFromMnemonic(wmm.mn)
+		assert.EqualError(t, err, ErrWrongMnemonic.Error())
+	}
+}
+
 func TestGetMasterKeyFromSeed(t *testing.T) {
-	for _, vector := range testVectors() {
-		if vector.derivePath == "m" {
-			aa, _ := hex.DecodeString(vector.seed)
+	for _, v := range testVectors() {
+		if v.derivePath == "m" {
+			aa, _ := hex.DecodeString(v.seed)
 			mk, err := GetMasterKeyFromSeed(aa)
 			assert.Nil(t, err)
-			assert.EqualValues(t, vector.private, hex.EncodeToString(mk.Key))
-			assert.EqualValues(t, vector.chainCode, hex.EncodeToString(mk.ChainCode))
+			assert.EqualValues(t, v.private, hex.EncodeToString(mk.Key))
+			assert.EqualValues(t, v.chainCode, hex.EncodeToString(mk.ChainCode))
 			break
 		}
+	}
+
+	for _, wv := range testWrongSeedSizeVectors() {
+		sd, _ := hex.DecodeString(wv.seed)
+		_, err := GetMasterKeyFromSeed(sd)
+		assert.EqualError(t, err, ErrWrongSeedSize.Error())
 	}
 }
 
 func TestDeriveChildPrivateKey(t *testing.T) {
-	for _, vector := range testVectors() {
-		sd, _ := hex.DecodeString(vector.seed)
+	for _, v := range testVectors() {
+		sd, _ := hex.DecodeString(v.seed)
 		mk, err := GetMasterKeyFromSeed(sd)
 		assert.Nil(t, err)
-		dk, err := mk.DeriveChildPrivateKey(vector.derivePath)
+		dk, err := mk.DeriveChildPrivateKey(v.derivePath)
 		assert.Nil(t, err)
-		assert.EqualValues(t, vector.private, hex.EncodeToString(dk.Key))
-		assert.EqualValues(t, vector.chainCode, hex.EncodeToString(dk.ChainCode))
+		assert.EqualValues(t, v.private, hex.EncodeToString(dk.Key))
+		assert.EqualValues(t, v.chainCode, hex.EncodeToString(dk.ChainCode))
+	}
+
+	for _, wv := range testWrongDerivePathVectors() {
+		sd, _ := hex.DecodeString(wv.seed)
+		mk, err := GetMasterKeyFromSeed(sd)
+		assert.Nil(t, err)
+		_, err = mk.DeriveChildPrivateKey(wv.derivePath)
+		assert.EqualError(t, err, ErrWrongDerivePath.Error())
 	}
 }
 
 func TestGetSLIP10PublicKey(t *testing.T) {
-	for _, vector := range testVectors() {
-		sd, _ := hex.DecodeString(vector.seed)
+	for _, v := range testVectors() {
+		sd, _ := hex.DecodeString(v.seed)
 		mk, err := GetMasterKeyFromSeed(sd)
 		assert.Nil(t, err)
-		dk, err := mk.DeriveChildPrivateKey(vector.derivePath)
+		dk, err := mk.DeriveChildPrivateKey(v.derivePath)
 		assert.Nil(t, err)
-		assert.EqualValues(t, vector.public, hex.EncodeToString(dk.GetSLIP10PublicKey()))
+		assert.EqualValues(t, v.public, hex.EncodeToString(dk.GetSLIP10PublicKey()))
 	}
 }
 
@@ -136,6 +168,87 @@ func testVectors() []vector {
 			private:    "551d333177df541ad876a60ea71f00447931c0a9da16f227c11ea080d7391b8d",
 			public:     "0047150c75db263559a70d5778bf36abbab30fb061ad69f69ece61a72b0cfa4fc0",
 			chainCode:  "5d70af781f3a37b829f0d060924d5e960bdc02e85423494afc0b1a41bbe196d4",
+		},
+	}
+}
+
+func testWrongDerivePathVectors() []vector {
+	return []vector{
+		{
+			seed:       "000102030405060708090a0b0c0d0e0f",
+			derivePath: "s",
+		},
+		{
+			seed:       "000102030405060708090a0b0c0d0e0f",
+			derivePath: "m'",
+		},
+		{
+			seed:       "000102030405060708090a0b0c0d0e0f",
+			derivePath: "m/0",
+		},
+		{
+			seed:       "000102030405060708090a0b0c0d0e0f",
+			derivePath: "m/0'/'0'",
+		},
+		{
+			seed:       "000102030405060708090a0b0c0d0e0f",
+			derivePath: "m/0'/0''",
+		},
+		{
+			seed:       "000102030405060708090a0b0c0d0e0f",
+			derivePath: "m/0'/''0",
+		},
+	}
+}
+
+func testWrongSeedSizeVectors() []vector {
+	return []vector{
+		{
+			seed: "000102030405060708090a0b0c0d0e0",
+		},
+		{
+			seed: "fffcf9f6f3f0edeae7e4e1dedbd8d5d2cfccc9c6c3c0bdbab7b4b1aeaba8a5a29f9c999693908d8a8784817e7b7875726f6c696663605d5a5754514e4b48454233",
+		},
+	}
+}
+
+func testMnemonics() []mnemonic {
+	return []mnemonic{
+		{
+			// length 12
+			mn:   "chef caution script box buyer trigger foam fatigue feel cash grit response",
+			seed: "033f64f327ba5f4d8bc3c9bbcf13b37cfe71ad4fe6069327566fe363452864e83ffff41956c9713a3178ab25bd1e2c84a471ceef59dd9fc9bd36d3f88e9b98da",
+		},
+		{
+			// length 15
+			mn:   "retreat coin stairs tennis pudding antique aunt tourist tail bike genuine royal quantum relief okay",
+			seed: "2d2cf4861664f9ea3894427259a1dcc6f2d92b2d0d9819502162e02354ac2c7a317ce3fbcaff104494db4a2e214d1418600ca7a3987f371ba7fb2369d4288375",
+		},
+		{
+			// length 24
+			mn:   "again arrow scale female private multiply calm sign income junk option slice system discover disorder brain regular outdoor upset cream sword hire merry strategy",
+			seed: "50e1d8ea02dc69220fc1663e040f29f7578fcf915e393beff7626ed5b9ad1618e43969baef47225232f230eda410f1091c7f934ab4c3f62fed865ce775646b51",
+		},
+	}
+}
+
+func testWrongMnemonics() []mnemonic {
+	return []mnemonic{
+		{
+			// wrong words
+			mn: "testte testte testte testte testte testte testte testte testte testte testte testte",
+		},
+		{
+			// wrong length 11
+			mn: "chef caution script box buyer trigger foam fatigue feel cash grit",
+		},
+		{
+			// wrong length 25
+			mn: "again arrow scale female private multiply calm sign income junk option slice system discover disorder brain regular outdoor upset cream sword hire merry strategy hire",
+		},
+		{
+			// wrong length 13
+			mn: "chef caution script box buyer trigger foam fatigue feel cash grit response grit",
 		},
 	}
 }
