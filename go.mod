@@ -1,4 +1,4 @@
-module github/bitmark-inc/ed25519-hd
+module github.com/bitmark-inc/go-ed25519-hd
 
 go 1.17
 
