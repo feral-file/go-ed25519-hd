@@ -198,6 +198,10 @@ func testWrongDerivePathVectors() []vector {
 			seed:       "000102030405060708090a0b0c0d0e0f",
 			derivePath: "m/0'/''0",
 		},
+		{
+			seed:       "000102030405060708090a0b0c0d0e0f",
+			derivePath: "m/0'/0'/2147483648'/0'",
+		},
 	}
 }
 
