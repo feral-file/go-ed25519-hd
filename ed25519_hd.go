@@ -68,6 +68,10 @@ func ConvertDerivePath(path string) ([]int, error) {
 		if err != nil {
 			return nil, ErrWrongDerivePath
 		}
+		// Each extended key has 2^31 hardened child key
+		if i >= HARDENED_OFFSET {
+			return nil, ErrWrongDerivePath
+		}
 		i = i + HARDENED_OFFSET
 		rs = append(rs, i)
 	}
