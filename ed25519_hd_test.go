@@ -83,6 +83,22 @@ func TestGetSLIP10PublicKey(t *testing.T) {
 	}
 }
 
+// Appending to Key (e.g. to build the 64-byte seed||public ed25519 key)
+// must not overwrite ChainCode.
+func TestAppendToKeyKeepsChainCode(t *testing.T) {
+	sd, _ := hex.DecodeString("000102030405060708090a0b0c0d0e0f")
+	mk, err := GetMasterKeyFromSeed(sd)
+	assert.Nil(t, err)
+	dk, err := mk.DeriveChildPrivateKey("m/0'")
+	assert.Nil(t, err)
+
+	for _, k := range []*PrivateKey{mk, dk} {
+		cc := hex.EncodeToString(k.ChainCode)
+		_ = append(k.Key, k.GetPublicKey()...)
+		assert.EqualValues(t, cc, hex.EncodeToString(k.ChainCode))
+	}
+}
+
 func testVectors() []vector {
 	return []vector{
 		{
@@ -201,6 +217,38 @@ func testWrongDerivePathVectors() []vector {
 		{
 			seed:       "000102030405060708090a0b0c0d0e0f",
 			derivePath: "m/0'/0'/2147483648'/0'",
+		},
+		{
+			seed:       "000102030405060708090a0b0c0d0e0f",
+			derivePath: "m/-1'",
+		},
+		{
+			seed:       "000102030405060708090a0b0c0d0e0f",
+			derivePath: "m/-2147483648'",
+		},
+		{
+			seed:       "000102030405060708090a0b0c0d0e0f",
+			derivePath: "m/+0'",
+		},
+		{
+			seed:       "000102030405060708090a0b0c0d0e0f",
+			derivePath: "m/-0'",
+		},
+		{
+			seed:       "000102030405060708090a0b0c0d0e0f",
+			derivePath: "m/00'",
+		},
+		{
+			seed:       "000102030405060708090a0b0c0d0e0f",
+			derivePath: "m/01'",
+		},
+		{
+			seed:       "000102030405060708090a0b0c0d0e0f",
+			derivePath: "m/",
+		},
+		{
+			seed:       "000102030405060708090a0b0c0d0e0f",
+			derivePath: "m/4294967296'",
 		},
 	}
 }
