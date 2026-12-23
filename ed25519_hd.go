@@ -45,41 +45,41 @@ func GetMasterKeyFromSeed(seed []byte) (*PrivateKey, error) {
 	h := hmac.New(sha512.New, []byte(MASTER_SECRET))
 	h.Write(seed)
 	i := h.Sum(nil)
-	il := i[:32]
-	ir := i[32:]
-	return &PrivateKey{Key: il, ChainCode: ir}, nil
+	// Cap Key at 32 bytes so appending to it cannot overwrite ChainCode,
+	// which lives in the same backing array.
+	return &PrivateKey{Key: i[:32:32], ChainCode: i[32:]}, nil
 }
 
 // Convert a derive path to calculate derive private key
 // with ed25519 curve, derive path format should follow SLIP-10
-func ConvertDerivePath(path string) ([]int, error) {
+func ConvertDerivePath(path string) ([]uint32, error) {
 	sp := strings.Split(path, "/")
 	if sp[0] != "m" {
 		return nil, ErrWrongDerivePath
 	}
 	sp = sp[1:]
-	var rs []int
+	var rs []uint32
 	for _, p := range sp {
 		tp := strings.TrimSuffix(p, "'")
 		if tp == p {
 			return nil, ErrWrongDerivePath
 		}
-		i, err := strconv.Atoi(tp)
-		if err != nil {
+		// Only the canonical decimal form is accepted: no sign, no leading zeros.
+		if len(tp) > 1 && tp[0] == '0' {
 			return nil, ErrWrongDerivePath
 		}
 		// Each extended key has 2^31 hardened child key
-		if i >= HARDENED_OFFSET {
+		i, err := strconv.ParseUint(tp, 10, 31)
+		if err != nil {
 			return nil, ErrWrongDerivePath
 		}
-		i = i + HARDENED_OFFSET
-		rs = append(rs, i)
+		rs = append(rs, uint32(i)+HARDENED_OFFSET)
 	}
 	return rs, nil
 }
 
 // ckdPriv will derive private key to new child private key using provided index number
-func ckdPriv(k PrivateKey, index int) PrivateKey {
+func ckdPriv(k PrivateKey, index uint32) PrivateKey {
 	pad := make([]byte, 1)
 	pad[0] = 0x00
 	bi := [4]byte{
@@ -92,9 +92,7 @@ func ckdPriv(k PrivateKey, index int) PrivateKey {
 	dh := hmac.New(sha512.New, k.ChainCode)
 	dh.Write(data)
 	di := dh.Sum(nil)
-	dil := di[:32]
-	dir := di[32:]
-	return PrivateKey{Key: dil, ChainCode: dir}
+	return PrivateKey{Key: di[:32:32], ChainCode: di[32:]}
 }
 
 // Derive child private key from private key with specific derive path
